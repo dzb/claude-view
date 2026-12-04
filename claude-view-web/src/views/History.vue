@@ -8,6 +8,8 @@ const entries = ref<HistoryEntry[]>([])
 const total = ref(0)
 const offset = ref(0)
 const limit = 100
+const loadingMore = ref(false)
+const pageError = ref('')
 const loading = ref(true)
 const projects = ref<Project[]>([])
 
@@ -26,17 +28,27 @@ onMounted(async () => {
 })
 
 async function loadMore() {
-  offset.value += limit
-  const hist = await api.getHistory(offset.value, limit)
-  entries.value.push(...hist.entries)
-  total.value = hist.total
+  if (loadingMore.value) return
+  loadingMore.value = true
+  pageError.value = ''
+  try {
+    const nextOffset = offset.value + limit
+    const hist = await api.getHistory(nextOffset, limit)
+    entries.value.push(...hist.entries)
+    total.value = hist.total
+    offset.value = nextOffset
+  } catch {
+    pageError.value = 'Could not load this page. Please try again.'
+  } finally {
+    loadingMore.value = false
+  }
 }
 
 function openConversation(entry: HistoryEntry) {
   // Find project dir name from path
   const proj = projects.value.find(p => p.displayPath === entry.project)
   if (proj && entry.sessionId) {
-    router.push(`/conversation/${proj.dirName}/${entry.sessionId}`)
+    router.push({ name: 'conversation-detail', params: { projectName: proj.dirName, sessionId: entry.sessionId } })
   }
 }
 
@@ -75,8 +87,9 @@ function hasMore() {
       </div>
     </div>
 
+    <p v-if="pageError" role="alert">{{ pageError }}</p>
     <div v-if="hasMore()" style="text-align:center; margin-top:16px;">
-      <button class="btn btn-primary" @click="loadMore">Load More</button>
+      <button class="btn btn-primary" @click="loadMore" :disabled="loadingMore">Load More</button>
     </div>
   </div>
 </template>

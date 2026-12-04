@@ -181,15 +181,13 @@ public final class App implements Module2 {
         b.contribute(RouteGroup.class)
             .add(RouteGroup.of("/api",
                 Route.get("/history", ctx -> {
+                    int offset = Math.max(0, parseIntParam(ctx.queryParam("offset"), 0));
+                    int limit = Math.clamp(parseIntParam(ctx.queryParam("limit"), 100), 0, 500);
                     Path historyFile = dataService.historyPath();
                     if (!Files.exists(historyFile)) {
-                        ctx.sendJson(200, List.of());
+                        ctx.sendJson(200, Map.of("total", 0, "offset", offset, "limit", limit, "entries", List.of()));
                         return;
                     }
-
-                    int offset = parseIntParam(ctx.queryParam("offset"), 0);
-                    int limit = parseIntParam(ctx.queryParam("limit"), 100);
-                    limit = Math.min(limit, 500);
 
                     var allLines = Files.readAllLines(historyFile);
                     int total = allLines.size();

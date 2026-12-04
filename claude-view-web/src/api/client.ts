@@ -115,41 +115,41 @@ export const api = {
   getProjects: () => request<Project[]>('/projects'),
 
   getSessions: (projectName: string) =>
-    request<SessionInfo[]>(`/projects/${projectName}/sessions`),
+    request<SessionInfo[]>(`/projects/${encodeURIComponent(projectName)}/sessions`),
 
   getSession: (projectName: string, sessionId: string) =>
-    request<SessionInfo>(`/projects/${projectName}/sessions/${sessionId}`),
+    request<SessionInfo>(`/projects/${encodeURIComponent(projectName)}/sessions/${encodeURIComponent(sessionId)}`),
 
   getConversation: (projectName: string, sessionId: string, offset = 0, limit = 50) =>
     request<ConversationPage>(
-      `/conversations/${projectName}/${sessionId}?offset=${offset}&limit=${limit}`
+      `/conversations/${encodeURIComponent(projectName)}/${encodeURIComponent(sessionId)}?offset=${offset}&limit=${limit}`
     ),
 
   searchConversation: (projectName: string, sessionId: string, q: string) =>
     request<ConversationLine[]>(
-      `/conversations/${projectName}/${sessionId}/search?q=${encodeURIComponent(q)}`
+      `/conversations/${encodeURIComponent(projectName)}/${encodeURIComponent(sessionId)}/search?q=${encodeURIComponent(q)}`
     ),
 
   getMemories: (projectName?: string) =>
-    request<MemoryFile[]>(`/memories${projectName ? `?project=${projectName}` : ''}`),
+    request<MemoryFile[]>(`/memories${projectName ? `?project=${encodeURIComponent(projectName)}` : ''}`),
 
   getMemory: (projectName: string, fileName: string) =>
-    request<MemoryFile>(`/memories/${projectName}/${fileName}`),
+    request<MemoryFile>(`/memories/${encodeURIComponent(projectName)}/${encodeURIComponent(fileName)}`),
 
   saveMemory: (projectName: string, fileName: string, data: Partial<MemoryFile>) =>
-    request<any>(`/memories/${projectName}/${fileName}`, {
+    request<any>(`/memories/${encodeURIComponent(projectName)}/${encodeURIComponent(fileName)}`, {
       method: 'PUT',
       body: JSON.stringify(data),
     }),
 
   createMemory: (projectName: string, data: Partial<MemoryFile>) =>
-    request<MemoryFile>(`/memories/${projectName}`, {
+    request<MemoryFile>(`/memories/${encodeURIComponent(projectName)}`, {
       method: 'POST',
       body: JSON.stringify(data),
     }),
 
   deleteMemory: (projectName: string, fileName: string) =>
-    request<any>(`/memories/${projectName}/${fileName}`, { method: 'DELETE' }),
+    request<any>(`/memories/${encodeURIComponent(projectName)}/${encodeURIComponent(fileName)}`, { method: 'DELETE' }),
 
   getHistory: (offset = 0, limit = 100) =>
     request<HistoryPage>(`/history?offset=${offset}&limit=${limit}`),

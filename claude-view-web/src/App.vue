@@ -78,7 +78,7 @@ function isActive(path: string) {
       </button>
     </nav>
     <main class="content">
-      <router-view />
+      <router-view :key="route.path" />
     </main>
   </div>
 </template>
