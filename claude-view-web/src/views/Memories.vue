@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { api, type MemoryFile, type Project } from '@/api/client'
 import { marked } from 'marked'
 
 const route = useRoute()
-const router = useRouter()
 const projectName = route.params.projectName as string | undefined
 
+const targetProject = ref(projectName || '')
 const memories = ref<MemoryFile[]>([])
 const projects = ref<Project[]>([])
 const loading = ref(true)
@@ -33,6 +33,7 @@ onMounted(async () => {
 })
 
 function openEdit(mem: MemoryFile) {
+  createMode.value = false
   editing.value = mem
   editContent.value = mem.content || ''
   editName.value = mem.name
@@ -44,10 +45,11 @@ function openEdit(mem: MemoryFile) {
 async function saveEdit() {
   if (!editing.value) return
   await api.saveMemory(editing.value.projectDirName, editing.value.fileName, {
-    name: editName.value,
+    name: editName.value.trim(),
     description: editDesc.value,
     type: editType.value,
     content: editContent.value,
+    originSessionId: editing.value.originSessionId,
   })
   editMode.value = false
   editing.value = null
@@ -61,6 +63,9 @@ async function deleteMemory(mem: MemoryFile) {
 }
 
 function startCreate() {
+  editMode.value = false
+  editing.value = null
+  targetProject.value = projectName || (projects.value.length === 1 ? projects.value[0].dirName : '')
   createMode.value = true
   editName.value = ''
   editDesc.value = ''
@@ -69,8 +74,9 @@ function startCreate() {
 }
 
 async function doCreate() {
-  await api.createMemory(projectName || projects.value[0]?.dirName || '', {
-    name: editName.value,
+  if (!targetProject.value || !editName.value.trim()) return
+  await api.createMemory(targetProject.value, {
+    name: editName.value.trim(),
     description: editDesc.value,
     type: editType.value,
     content: editContent.value,
@@ -120,7 +126,7 @@ const grouped = computed(() => {
         <svg width="20" height="20" viewBox="0 0 16 16" fill="none" style="vertical-align:-3px;margin-right:6px;"><path d="M3 2h7a2 2 0 012 2v8a2 2 0 01-2 2H3a1 1 0 01-1-1V3a1 1 0 011-1z" stroke="currentColor" stroke-width="1.5"/><path d="M5 5h3M5 8h4M5 11h2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
         {{ projectName ? `Memories · ${projectName}` : 'All Memories' }}
       </h1>
-      <button class="btn btn-primary" @click="startCreate">+ New Memory</button>
+      <button class="btn btn-primary" @click="startCreate" :disabled="loading || !projects.length">+ New Memory</button>
     </div>
 
     <div v-if="loading" class="loading">Loading...</div>
@@ -128,6 +134,12 @@ const grouped = computed(() => {
     <!-- Create modal -->
     <div v-if="createMode" class="card" style="border:2px solid var(--primary);">
       <h3 style="margin-bottom:12px;">New Memory</h3>
+      <label v-if="!projectName" style="display:block; margin-bottom:12px;">Project
+        <select v-model="targetProject">
+          <option disabled value="">Select a project</option>
+          <option v-for="project in projects" :key="project.dirName" :value="project.dirName">{{ project.displayPath }}</option>
+        </select>
+      </label>
       <div style="display:flex; gap:12px; margin-bottom:12px;">
         <div style="flex:1;">
           <label style="font-size:12px; color:var(--text-muted);">Name</label>
@@ -143,13 +155,14 @@ const grouped = computed(() => {
             <option value="reference">reference</option>
             <option value="feedback">feedback</option>
             <option value="project">project</option>
+            <option value="user">user</option>
           </select>
         </div>
       </div>
       <textarea v-model="editContent" rows="12"
         style="width:100%; padding:10px; border:1px solid var(--border); border-radius:4px; font-family:monospace; font-size:13px;"></textarea>
       <div style="margin-top:12px; display:flex; gap:8px;">
-        <button class="btn btn-primary" @click="doCreate" :disabled="!editName.trim()">Create</button>
+        <button class="btn btn-primary" @click="doCreate" :disabled="!editName.trim() || !targetProject">Create</button>
         <button class="btn" @click="cancelEdit">Cancel</button>
       </div>
     </div>
@@ -175,13 +188,14 @@ const grouped = computed(() => {
             <option value="reference">reference</option>
             <option value="feedback">feedback</option>
             <option value="project">project</option>
+            <option value="user">user</option>
           </select>
         </div>
       </div>
       <textarea v-model="editContent" rows="16"
         style="width:100%; padding:10px; border:1px solid var(--border); border-radius:4px; font-family:monospace; font-size:13px;"></textarea>
       <div style="margin-top:12px; display:flex; gap:8px;">
-        <button class="btn btn-primary" @click="saveEdit">Save</button>
+        <button class="btn btn-primary" @click="saveEdit" :disabled="!editName.trim()">Save</button>
         <button class="btn" @click="cancelEdit">Cancel</button>
       </div>
     </div>
@@ -201,7 +215,7 @@ const grouped = computed(() => {
               <span class="badge" :class="typeColors[mem.type] || 'badge-info'" style="margin-left:8px;">{{ mem.type }}</span>
             </div>
             <div v-if="mem.description" style="font-size:12px; color:var(--text-muted); margin-bottom:6px;">{{ mem.description }}</div>
-            <div class="markdown-body" v-html="renderMarkdown(mem.content?.substring(0, 200) + (mem.content && mem.content.length > 200 ? '...' : ''))"></div>
+            <div class="markdown-body" v-html="renderMarkdown((mem.content || '').substring(0, 200) + (mem.content && mem.content.length > 200 ? '...' : ''))"></div>
           </div>
           <button class="btn" @click.stop="deleteMemory(mem)" style="margin-left:8px; color:#e04040; border-color:#e04040;">Delete</button>
         </div>

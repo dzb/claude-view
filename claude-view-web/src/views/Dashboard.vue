@@ -19,11 +19,11 @@ onMounted(async () => {
 })
 
 function openConversations(project: Project) {
-  router.push(`/conversations/${project.dirName}`)
+  router.push({ name: 'conversations', params: { projectName: project.dirName } })
 }
 
 function openMemories(project: Project) {
-  router.push(`/memories/${project.dirName}`)
+  router.push({ name: 'project-memories', params: { projectName: project.dirName } })
 }
 
 function formatTime(ts: number) {

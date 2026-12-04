@@ -18,7 +18,7 @@ onMounted(async () => {
 })
 
 function openDetail(session: SessionInfo) {
-  router.push(`/conversation/${projectName}/${session.sessionId}`)
+  router.push({ name: 'conversation-detail', params: { projectName, sessionId: session.sessionId } })
 }
 
 function formatTime(ts: string) {

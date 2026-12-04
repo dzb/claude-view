@@ -38,15 +38,12 @@ function toggleExpand(sessionId: string) {
 }
 
 function openDetail(s: HighlightSession) {
-  router.push(`/conversation/${s.projectName}/${s.sessionId}`)
+  router.push({ name: 'conversation-detail', params: { projectName: s.projectName, sessionId: s.sessionId } })
 }
 
 function renderMd(text: string): string {
   if (!text) return ''
-  let html = marked.parse(text) as string
-  html = html.replace(/[✓✔✅]/g, '<span class="sym sym-check"></span>')
-  html = html.replace(/[✗✘❌]/g, '<span class="sym sym-cross"></span>')
-  return html
+  return marked.parse(text) as string
 }
 
 function formatTime(ts: string) {
