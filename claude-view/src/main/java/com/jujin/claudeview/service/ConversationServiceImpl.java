@@ -1,6 +1,5 @@
 package com.jujin.claudeview.service;
 
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -8,6 +7,10 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
+
+import com.jujin.freeway.commons.json.JsonArray;
+import com.jujin.freeway.commons.json.JsonObject;
 
 import com.jujin.claudeview.model.ConversationLine;
 import com.jujin.claudeview.model.ConversationPage;
@@ -34,7 +37,9 @@ public class ConversationServiceImpl implements ConversationService {
             int lineCount = allLines.size();
             long fileSize = Files.size(file);
 
-            String title = sessionId.substring(0, 8);
+            String firstPrompt = null;
+            String generatedTitle = null;
+            String customTitle = null;
             String model = "unknown";
             String createdAt = null;
             String updatedAt = null;
@@ -44,15 +49,15 @@ public class ConversationServiceImpl implements ConversationService {
                 var obj = JsonUtils.parseObject(line);
                 String lineType = obj.getString("type");
 
-                // Extract title from first user message
-                if (title.equals(sessionId.substring(0, 8)) && "user".equals(lineType)) {
+                if ("user".equals(lineType) && firstPrompt == null) {
                     var message = obj.getObject("message");
-                    if (message != null) {
-                        Object c = message.get("content");
-                        if (c instanceof String text && !text.startsWith("<") && !text.isBlank()) {
-                            title = text.length() > 80 ? text.substring(0, 80) + "..." : text;
-                        }
-                    }
+                    if (message != null) firstPrompt = promptTitle(message.get("content"));
+                } else if ("ai-title".equals(lineType)) {
+                    String value = obj.getString("aiTitle");
+                    if (value != null && !value.isBlank()) generatedTitle = value;
+                } else if ("custom-title".equals(lineType)) {
+                    String value = obj.getString("customTitle");
+                    if (value != null && !value.isBlank()) customTitle = value;
                 }
 
                 // Extract model from assistant lines
@@ -81,6 +86,11 @@ public class ConversationServiceImpl implements ConversationService {
 
             boolean isActive = sessionService.findActive(projectDirName, sessionId);
 
+            String title = customTitle;
+            if (title == null) title = generatedTitle;
+            if (title == null) title = firstPrompt;
+            if (title == null) title = sessionId.substring(0, Math.min(8, sessionId.length()));
+
             return new SessionInfo(
                 sessionId, projectDirName, lineCount, fileSize,
                 title, model, createdAt, updatedAt,
@@ -90,6 +100,22 @@ public class ConversationServiceImpl implements ConversationService {
         } catch (IOException e) {
             throw new RuntimeException("Failed to read session: " + sessionId, e);
         }
+    }
+
+    private static String promptTitle(Object content) {
+        if (content instanceof JsonArray blocks) {
+            StringBuilder text = new StringBuilder();
+            for (int i = 0; i < blocks.size(); i++) {
+                if (blocks.get(i) instanceof JsonObject block && "text".equals(block.getString("type"))) {
+                    String part = block.getString("text");
+                    if (part != null) text.append(part);
+                }
+            }
+            content = text.toString();
+        }
+        if (!(content instanceof String text) || text.isBlank() || text.startsWith("<")) return null;
+        if (text.codePointCount(0, text.length()) <= 80) return text;
+        return text.substring(0, text.offsetByCodePoints(0, 80)) + "...";
     }
 
     @Override
@@ -102,7 +128,9 @@ public class ConversationServiceImpl implements ConversationService {
             int totalLines = allLines.size();
             List<ConversationLine> result = new ArrayList<>();
 
-            int end = Math.min(offset + limit, totalLines);
+            offset = Math.clamp(offset, 0, totalLines);
+            limit = Math.max(0, limit);
+            int end = offset + Math.min(limit, totalLines - offset);
             for (int i = offset; i < end; i++) {
                 result.add(parseLine(allLines.get(i), i + 1));
             }
@@ -123,10 +151,10 @@ public class ConversationServiceImpl implements ConversationService {
         try (var reader = Files.newBufferedReader(file)) {
             String line;
             int lineNum = 0;
-            String lowerKeyword = keyword.toLowerCase();
+            String lowerKeyword = keyword.toLowerCase(Locale.ROOT);
             while ((line = reader.readLine()) != null) {
                 lineNum++;
-                if (line.toLowerCase().contains(lowerKeyword)) {
+                if (line.toLowerCase(Locale.ROOT).contains(lowerKeyword)) {
                     matches.add(parseLine(line, lineNum));
                 }
             }

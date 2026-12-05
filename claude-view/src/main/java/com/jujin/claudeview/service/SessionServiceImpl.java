@@ -35,16 +35,20 @@ public class SessionServiceImpl implements SessionService {
                     try {
                         String json = Files.readString(p);
                         var obj = JsonUtils.parseObject(json);
+                        String id = obj.getString("sessionId");
+                        if (id == null || id.isBlank()) return;
                         sessions.add(new ActiveSession(
                             obj.getLong("pid") != null ? obj.getLong("pid").intValue() : 0,
-                            obj.getString("sessionId"),
+                            id,
                             obj.getString("cwd"),
                             obj.getString("status"),
                             obj.getString("version"),
                             obj.getLong("startedAt") != null ? obj.getLong("startedAt") : 0L,
                             obj.getLong("updatedAt") != null ? obj.getLong("updatedAt") : 0L
                         ));
-                    } catch (IOException ignored) {}
+                    } catch (IOException | IllegalArgumentException ignored) {
+                        // A running Claude process may still be writing this record.
+                    }
                 });
         } catch (IOException ignored) {}
 

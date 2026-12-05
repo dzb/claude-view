@@ -14,11 +14,11 @@ public class MemoryServiceImpl implements MemoryService {
 
     private final ClaudeDataService dataService;
 
-    // Pattern to parse YAML frontmatter fields
-    private static final Pattern NAME_PATTERN = Pattern.compile("^name:\\s*(.+)$", Pattern.MULTILINE);
-    private static final Pattern DESC_PATTERN = Pattern.compile("^description:\\s*(.+)$", Pattern.MULTILINE);
-    private static final Pattern TYPE_PATTERN = Pattern.compile("^\\s*type:\\s*(.+)$", Pattern.MULTILINE);
-    private static final Pattern SESSION_PATTERN = Pattern.compile("originSessionId:\\s*(.+)$", Pattern.MULTILINE);
+    private static final Pattern DELIMITER = Pattern.compile("^---[ \\t]*$", Pattern.MULTILINE);
+    private static final Pattern NAME_PATTERN = Pattern.compile("^name:[ \\t]*(.*)$", Pattern.MULTILINE);
+    private static final Pattern DESC_PATTERN = Pattern.compile("^description:[ \\t]*(.*)$", Pattern.MULTILINE);
+    private static final Pattern TYPE_PATTERN = Pattern.compile("^[ \\t]*type:[ \\t]*(.*)$", Pattern.MULTILINE);
+    private static final Pattern SESSION_PATTERN = Pattern.compile("^[ \\t]*originSessionId:[ \\t]*(.*)$", Pattern.MULTILINE);
 
     public MemoryServiceImpl(ClaudeDataService dataService) {
         this.dataService = dataService;
@@ -114,22 +114,29 @@ public class MemoryServiceImpl implements MemoryService {
         String fileName = file.getFileName().toString();
         long lastModified = Files.getLastModifiedTime(file).toMillis();
 
-        // Parse YAML frontmatter
-        String name = extractPattern(content, NAME_PATTERN, fileName.replace(".md", ""));
-        String description = extractPattern(content, DESC_PATTERN, "");
-        String type = extractPattern(content, TYPE_PATTERN, "reference");
-        String sessionId = extractPattern(content, SESSION_PATTERN, null);
-
-        // Strip frontmatter for clean content
+        String header = "";
         String bodyContent = content;
-        if (content.startsWith("---")) {
-            int end = content.indexOf("---", 3);
-            if (end > 0) {
-                bodyContent = content.substring(end + 3).trim();
+        Matcher delimiter = DELIMITER.matcher(content);
+        if (delimiter.lookingAt()) {
+            int headerStart = delimiter.end();
+            if (delimiter.find()) {
+                header = content.substring(headerStart, delimiter.start());
+                int bodyStart = afterNewline(content, delimiter.end());
+                // The writer inserts one blank separator line before the Markdown body.
+                bodyContent = content.substring(afterNewline(content, bodyStart));
             }
         }
+        String name = extractPattern(header, NAME_PATTERN, fileName.endsWith(".md") ? fileName.substring(0, fileName.length() - 3) : fileName);
+        String description = extractPattern(header, DESC_PATTERN, "");
+        String type = extractPattern(header, TYPE_PATTERN, "reference");
+        String sessionId = extractPattern(header, SESSION_PATTERN, null);
 
         return new MemoryFile(name, description, type, projectDirName, fileName, bodyContent, sessionId, lastModified);
+    }
+
+    private static int afterNewline(String content, int at) {
+        if (content.startsWith("\r\n", at)) return at + 2;
+        return content.startsWith("\n", at) ? at + 1 : at;
     }
 
     private String extractPattern(String content, Pattern pattern, String defaultValue) {

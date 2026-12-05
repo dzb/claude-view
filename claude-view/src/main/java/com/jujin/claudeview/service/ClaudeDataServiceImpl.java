@@ -35,8 +35,7 @@ public class ClaudeDataServiceImpl implements ClaudeDataService {
             dirs.filter(Files::isDirectory).forEach(dir -> {
                 String dirName = dir.getFileName().toString();
                 List<String> sessionIds = listSessionIds(dirName);
-                boolean hasMemory = Files.isDirectory(dir.resolve("memory")) &&
-                    Files.exists(dir.resolve("memory").resolve("MEMORY.md"));
+                boolean hasMemory = hasMemoryFiles(dir.resolve("memory"));
 
                 long lastActivity = 0;
                 for (String sid : sessionIds) {
@@ -61,6 +60,16 @@ public class ClaudeDataServiceImpl implements ClaudeDataService {
 
         projects.sort(Comparator.comparingLong(Project::lastActivityAt).reversed());
         return projects;
+    }
+
+    private static boolean hasMemoryFiles(Path directory) {
+        if (!Files.isDirectory(directory)) return false;
+        try (var files = Files.newDirectoryStream(directory, "*.md")) {
+            for (Path file : files) {
+                if (Files.isRegularFile(file)) return true;
+            }
+        } catch (IOException ignored) {}
+        return false;
     }
 
     @Override
